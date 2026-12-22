@@ -34,7 +34,7 @@ let
 in
 stdenvNoCC.mkDerivation (
   {
-    pname = if channel == "stable" then "t3code" else "t3code-${channel}";
+    pname = "t3code";
     inherit version;
 
     src = fetchurl {
