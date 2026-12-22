@@ -1,7 +1,7 @@
 {
-  "version": "2.6.6",
+  "version": "2.6.7",
   "hashes": {
-    "aarch64-darwin": "sha256-u3Q5cukKgYNxxDLnB2ZGt/socrlMiz69MXF95MY2JT0=",
-    "x86_64-linux": "sha256-Zsk5UFovAxJK++RyUBvkGasSxBRYVjrgmTLIvGqlBy4="
+    "aarch64-darwin": "sha256-2eM9yGEXhPmL/fKQpD+jzQjGw9qB4kG+pYP+CccozlE=",
+    "x86_64-linux": "sha256-Uoyo8x4SYKwS46GJgidjf+xSVP0ChvC1bb50C4uochc="
   }
 }
