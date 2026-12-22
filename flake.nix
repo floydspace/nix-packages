@@ -23,21 +23,26 @@
 
       # Every package is called from one scope, so packages can depend on each other by
       # argument name (the same way `callPackage` works in nixpkgs).
-      packagesFor =
+      allPackagesFor =
         pkgs:
         let
           scope = lib.makeScope pkgs.newScope (
             self: lib.mapAttrs (_: file: self.callPackage file { }) packageFiles
           );
         in
+        lib.genAttrs (lib.attrNames packageFiles) (name: scope.${name});
+
+      packagesFor =
+        pkgs:
         lib.filterAttrs (_: package: lib.meta.availableOn pkgs.stdenv.hostPlatform package) (
-          lib.genAttrs (lib.attrNames packageFiles) (name: scope.${name})
+          allPackagesFor pkgs
         );
     in
     {
       packages = eachSystem packagesFor;
 
-      overlays.default = final: _prev: packagesFor final;
+      # The attribute names must not depend on `final`, so packages are not filtered by platform
+      overlays.default = final: _prev: allPackagesFor final;
 
       formatter = eachSystem (pkgs: pkgs.nixfmt-tree);
 
