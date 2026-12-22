@@ -1,0 +1,32 @@
+name: Update
+
+on:
+  schedule:
+    - cron: "23 1-23/6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: DeterminateSystems/nix-installer-action@v22
+      - name: Update packages
+        run: nix run .#update
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Open pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          # A PAT lets the Check workflow run on the pull request; the default
+          # GITHUB_TOKEN does not trigger other workflows.
+          token: ${{ secrets.PUSH_TOKEN || github.token }}
+          branch: update-packages
+          commit-message: "chore: update packages"
+          title: "chore: update packages"
+          body: Automated update of package versions and hashes.
+          delete-branch: true
