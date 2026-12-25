@@ -14,19 +14,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: main
       - uses: DeterminateSystems/nix-installer-action@v22
       - name: Update packages
         run: nix run .#update
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Open pull request
+        id: pr
         uses: peter-evans/create-pull-request@v7
         with:
-          # A PAT lets the Check workflow run on the pull request; the default
-          # GITHUB_TOKEN does not trigger other workflows.
-          token: ${{ secrets.PUSH_TOKEN || github.token }}
+          # A PAT lets the Check workflow run without manual approval.
+          token: ${{ secrets.PUSH_TOKEN }}
           branch: update-packages
           commit-message: "chore: update packages"
           title: "chore: update packages"
           body: Automated update of package versions and hashes.
           delete-branch: true
+      - name: Enable auto-merge
+        if: steps.pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ secrets.PUSH_TOKEN }}
+          PR_NUMBER: ${{ steps.pr.outputs.pull-request-number }}
+        run: |
+          if [ "$(gh pr view "$PR_NUMBER" --json autoMergeRequest --jq '.autoMergeRequest != null')" = false ]; then
+            gh pr merge --auto --squash "$PR_NUMBER"
+          fi

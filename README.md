@@ -49,7 +49,10 @@ nix run .#update -- opencode     # one package
 ```
 
 The `update` workflow does the same every few hours and opens a pull request when a
-package has a new release. The T3 Code package holds both channels in one `hashes.json`.
+package has a new release. GitHub automatically merges it after the required Linux and
+macOS checks pass. The workflow uses `PUSH_TOKEN` to create the pull request and trigger
+its checks; the token needs permission to write repository contents and pull requests.
+The T3 Code package holds both channels in one `hashes.json`.
 
 ## Development
 
