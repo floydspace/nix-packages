@@ -333,6 +333,19 @@ def prefetch_pnpm_deps(root: Path, version: str, source_hash: str) -> str:
     return matches[0]
 
 
+def stale_nightly_pins(pins: dict[str, dict]) -> list[str]:
+    """Repatched nightly pins older than the newest nightly pin that uses an official patch.
+
+    Pins for official patches and stable pins stay as fallbacks.
+    """
+    nightlies = sorted((v for v in pins if "-" in v), key=version_key, reverse=True)
+    repatched = {"patchVersion", "localPatch"}
+    official = next((v for v in nightlies if not repatched & pins[v].keys()), None)
+    if official is None:
+        return []
+    return [v for v in nightlies if version_key(v) < version_key(official) and repatched & pins[v].keys()]
+
+
 def update_captains(root: Path, dry_run: bool) -> bool:
     path = root / "pkgs/t3code-captains/hashes.json"
     pins = json.loads(path.read_text())
@@ -355,10 +368,7 @@ def update_captains(root: Path, dry_run: bool) -> bool:
             repatches[version] = found
             ids[version] = found[1]
     pending = [v for v, patch_id in ids.items() if patch_id and pins.get(v, {}).get("captainsId") != patch_id]
-    if not pending:
-        print("t3code-captains: up to date")
-        return False
-    captains_hash = prefetch_source("SoulSniper-V2/captains", revision)
+    captains_hash = prefetch_source("SoulSniper-V2/captains", revision) if pending else ""
     for version in pending:
         pin = pins.get(version)
         action = "updated" if pin else "added"
@@ -383,8 +393,17 @@ def update_captains(root: Path, dry_run: bool) -> bool:
             print(f"t3code-captains: {action} patch for {version} at {revision}")
         if version not in repatches and not dry_run:
             local.unlink(missing_ok=True)
+    stale = stale_nightly_pins(pins)
+    for version in stale:
+        print(f"t3code-captains: dropping repatched nightly pin {version}")
+        del pins[version]
+    if not pending and not stale:
+        print("t3code-captains: up to date")
+        return False
     if not dry_run:
         path.write_text(json.dumps(pins, indent=2) + "\n")
+        for version in stale:
+            (path.parent / "patches" / f"{version}.patch").unlink(missing_ok=True)
     return True
 
 
