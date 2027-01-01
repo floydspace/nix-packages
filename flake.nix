@@ -60,6 +60,13 @@
             touch $out
           '';
         }
+        // lib.optionalAttrs (self.packages.${pkgs.stdenv.hostPlatform.system} ? t3code-captains) {
+          t3code-captains-nightly =
+            self.packages.${pkgs.stdenv.hostPlatform.system}.t3code-captains.override
+              {
+                t3code = self.checks.${pkgs.stdenv.hostPlatform.system}.t3code-nightly;
+              };
+        }
       );
 
       apps = eachSystem (pkgs: {
@@ -69,6 +76,7 @@
             pkgs.writeShellApplication {
               name = "update";
               runtimeInputs = [
+                pkgs.curl
                 pkgs.git
                 pkgs.nix
                 pkgs.python3
