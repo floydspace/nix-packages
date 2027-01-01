@@ -1,0 +1,14 @@
+{
+  "0.1.18": {
+    "sourceHash": "sha256-XZCFcfX3hXEYxmWjqo+18tLf/pGuvkUye1K8WXK9L04=",
+    "depsHash": "sha256-jdB2vr6y5a+7HOGeqBgiJ0xUC4uQhhZShCF3ud530ro=",
+    "captainsRev": "5196570ea0725d8d9931cdcb8a0ff670dafd5491",
+    "captainsHash": "sha256-WoeqdIz6J+yGiTxABcJKi0VNlPnUVHJ80ODzuEJhljE="
+  },
+  "0.1.18-nightly.20261223.6652": {
+    "sourceHash": "sha256-4k8ZIPCFZ+z34tvqTJzgNVSzZAKY67veCiN+KJpvqzA=",
+    "depsHash": "sha256-CjFca97yqMP3leLA9Xq08s9zm1OsmS2tUdTu5mfCQHE=",
+    "captainsRev": "5196570ea0725d8d9931cdcb8a0ff670dafd5491",
+    "captainsHash": "sha256-WoeqdIz6J+yGiTxABcJKi0VNlPnUVHJ80ODzuEJhljE="
+  }
+}

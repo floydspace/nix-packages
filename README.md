@@ -8,6 +8,7 @@ called with `callPackage` and discovered automatically (`pkgs/<name>/package.nix
 | `opencode` | OpenCode CLI (prebuilt release) | aarch64-darwin, x86_64-linux |
 | `opencode-desktop` | OpenCode desktop app (prebuilt dmg) | aarch64-darwin |
 | `t3code` | T3 Code, stable release by default; `channel = "nightly"` selects the nightly | aarch64-darwin, x86_64-linux |
+| `t3code-captains` | Captains custom frontend for T3 Code | aarch64-darwin |
 
 On macOS `t3code` is the signed desktop app; on Linux it is the headless `t3` server.
 
@@ -33,6 +34,16 @@ The nightly channel of T3 Code is a parameter of the package:
 ```nix
 pkgs.t3code.override { channel = "nightly"; }
 ```
+
+`pkgs.t3code-captains` provides the static frontend bundle for T3 Code's custom frontend setting. Its T3 Code version follows `pkgs.t3code`; the package selects the newest pinned Captains frontend that does not exceed that version. Point T3 Code's `customFrontend.directory` setting at `${pkgs.t3code-captains}/share/t3code-captains` to use it.
+
+The scheduled Ubuntu updater checks Captains for patches matching the current stable and nightly T3 releases and adds a pin to `hashes.json` for each new one, keeping older pins as fallbacks when a patch is unavailable. A pin is refreshed only when its patch or the Captains components change, and a Captains failure is reported as a warning without blocking other package updates. CI checks the stable and nightly frontend selections on macOS. Run `nix run .#update -- t3code-captains` to update only the Captains pins.
+
+## Public binary cache
+
+The check workflow builds the Captains pnpm dependency archives in its macOS job and publishes them to the public `floydspace` Cachix cache on pushes to `main`. Publishing needs a push token in the `CACHIX_AUTH_TOKEN` repository secret and is skipped while the secret is unset. Pull requests never receive the write token.
+
+Consumers can run `cachix use floydspace` once to configure the public substituter and signing key; no local read secret is needed. The pnpm dependency archive is a fixed-output build input and can be reused across Nixpkgs revisions when its hash stays the same. The frontend itself is not published to this cache: Nix builds it locally when no matching output is already available in the local store or another configured cache.
 
 ## Adding a package
 
