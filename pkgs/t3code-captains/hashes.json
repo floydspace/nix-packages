@@ -1,20 +1,14 @@
 {
   "0.1.18": {
     "sourceHash": "sha256-XZCFcfX3hXEYxmWjqo+18tLf/pGuvkUye1K8WXK9L04=",
-    "depsHash": "sha256-jdB2vr6y5a+7HOGeqBgiJ0xUC4uQhhZShCF3ud530ro=",
+    "depsHash": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     "captainsRev": "6c9d33bd513b8347c5064e43ae480a70102f2e0a",
     "captainsHash": "sha256-OSkw8a4NhNaOSPex4Po2FyBQtpYrqy4FGOPacsEZd/8=",
     "captainsId": "e014e296e5309d007a0dd8b23bab985f9b167fb4:be60cee5878ee3e6400a09d1cb7669a92fb97607"
   },
-  "0.1.18-nightly.20261223.6652": {
-    "sourceHash": "sha256-4k8ZIPCFZ+z34tvqTJzgNVSzZAKY67veCiN+KJpvqzA=",
-    "depsHash": "sha256-CjFca97yqMP3leLA9Xq08s9zm1OsmS2tUdTu5mfCQHE=",
-    "captainsRev": "5196570ea0725d8d9931cdcb8a0ff670dafd5491",
-    "captainsHash": "sha256-WoeqdIz6J+yGiTxABcJKi0VNlPnUVHJ80ODzuEJhljE="
-  },
   "0.1.19-nightly.20261231.7098": {
     "sourceHash": "sha256-7BNFq9BK6MDlujjUZPc1IYeaj3A8eIa+n9cPqi9jM5U=",
-    "depsHash": "sha256-IrGJpOdyEZJLMKM32JKyrcLM2CSHJ0aFigE30mSmRWc=",
+    "depsHash": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     "captainsRev": "6c9d33bd513b8347c5064e43ae480a70102f2e0a",
     "captainsHash": "sha256-OSkw8a4NhNaOSPex4Po2FyBQtpYrqy4FGOPacsEZd/8=",
     "captainsId": "e014e296e5309d007a0dd8b23bab985f9b167fb4:24bd0b7625dadd49fb4fd141c3b87c20d5f17402"

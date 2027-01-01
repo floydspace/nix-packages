@@ -43,6 +43,8 @@ The scheduled Ubuntu updater checks Captains for patches matching the current st
 
 The check workflow builds the Captains pnpm dependency archives in its macOS job and publishes them to the public `floydspace` Cachix cache on pushes to `main` and on pull requests from branches of this repository. Publishing needs a push token in the `CACHIX_AUTH_TOKEN` repository secret and is skipped while the secret is unset. Pull requests from forks never receive the write token, so they only read from the cache.
 
+To keep the archive small, it contains only the packages for Apple silicon and leaves out the workspace root's dev tooling, which the web build does not use. See `pkgs/t3code-captains/pnpm-deps.nix`.
+
 Consumers can run `cachix use floydspace` once to configure the public substituter and signing key; no local read secret is needed. The pnpm dependency archive is a fixed-output build input and can be reused across Nixpkgs revisions when its hash stays the same. The frontend itself is not published to this cache: Nix builds it locally when no matching output is already available in the local store or another configured cache.
 
 ## Adding a package
