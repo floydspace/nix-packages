@@ -41,7 +41,11 @@ let
     fetcherVersion = 5;
     hash = pin.depsHash;
   };
-  patch = "${captains}/src/patches/${version}.patch";
+  patch =
+    if pin.localPatch or false then
+      ./patches/${version}.patch
+    else
+      "${captains}/src/patches/${pin.patchVersion or version}.patch";
 in
 lib.warnIf (version != desktopVersion)
   "t3code-captains: using the pinned frontend for ${version} with T3 Code ${desktopVersion}."
