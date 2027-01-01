@@ -18,5 +18,13 @@
     "captainsRev": "6c9d33bd513b8347c5064e43ae480a70102f2e0a",
     "captainsHash": "sha256-OSkw8a4NhNaOSPex4Po2FyBQtpYrqy4FGOPacsEZd/8=",
     "captainsId": "e014e296e5309d007a0dd8b23bab985f9b167fb4:24bd0b7625dadd49fb4fd141c3b87c20d5f17402"
+  },
+  "0.1.19-nightly.20270101.7124": {
+    "sourceHash": "sha256-YBwDM5bRJ/ArVL9JONtkzd0NdJCpo6GPE/SiSBzBbgs=",
+    "depsHash": "sha256-IrGJpOdyEZJLMKM32JKyrcLM2CSHJ0aFigE30mSmRWc=",
+    "captainsRev": "6c9d33bd513b8347c5064e43ae480a70102f2e0a",
+    "captainsHash": "sha256-OSkw8a4NhNaOSPex4Po2FyBQtpYrqy4FGOPacsEZd/8=",
+    "captainsId": "e014e296e5309d007a0dd8b23bab985f9b167fb4:24bd0b7625dadd49fb4fd141c3b87c20d5f17402:repatched",
+    "patchVersion": "0.1.19-nightly.20261231.7098"
   }
 }
