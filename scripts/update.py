@@ -203,6 +203,93 @@ def captains_patch_id(version: str, objects: dict[str, str]) -> str | None:
     return f"{components}:{patch}"
 
 
+def version_key(version: str) -> tuple:
+    """Orders T3 versions; a release sorts after nightlies of the same base version."""
+    base, _, pre = version.partition("-")
+    numbers = tuple(int(part) for part in base.split("."))
+    if not pre:
+        return numbers, 1, ()
+    return numbers, 0, tuple(int(part) for part in pre.removeprefix("nightly.").split("."))
+
+
+def git_in(directory: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+    identity = ["-c", "user.name=updater", "-c", "user.email=updater@localhost", "-c", "commit.gpgsign=false"]
+    return subprocess.run(["git", *identity, *args], cwd=directory, capture_output=True, text=True, check=check)
+
+
+def download(url: str, output: Path) -> None:
+    subprocess.run(
+        ["curl", "--fail", "--silent", "--show-error", "--location", "--retry", "3", "--output", str(output), url],
+        check=True,
+    )
+
+
+def extract_t3code(version: str, archive: Path, directory: Path) -> None:
+    download(f"https://github.com/pingdotgg/t3code/archive/refs/tags/v{version}.tar.gz", archive)
+    subprocess.run(["tar", "-xzf", str(archive), "--strip-components=1", "-C", str(directory)], check=True)
+
+
+def rebase_patch(version: str, base: str, patch: Path, work: Path) -> str | None:
+    """Carries a patch written for T3 Code `base` over to `version` with a git merge; None on conflicts."""
+    repo = work / "rebase"
+    repo.mkdir()
+    git_in(repo, "init", "-q")
+    extract_t3code(base, work / "base.tar.gz", repo)
+    git_in(repo, "add", "-A")
+    git_in(repo, "commit", "-qm", "base")
+    if git_in(repo, "apply", str(patch), check=False).returncode != 0:
+        return None
+    git_in(repo, "add", "-A")
+    git_in(repo, "commit", "-qm", "patched")
+    patched = git_in(repo, "rev-parse", "HEAD").stdout.strip()
+    git_in(repo, "checkout", "-q", "-b", "target", "HEAD~1")
+    git_in(repo, "rm", "-rq", "--", ".")
+    extract_t3code(version, work / "target.tar.gz", repo)
+    git_in(repo, "add", "-A")
+    git_in(repo, "commit", "-qm", "target")
+    target = git_in(repo, "rev-parse", "HEAD").stdout.strip()
+    if git_in(repo, "cherry-pick", patched, check=False).returncode != 0:
+        return None
+    return git_in(repo, "diff", target, "HEAD").stdout
+
+
+def find_repatch(version: str, revision: str, objects: dict[str, str]) -> tuple[str, str, str | None] | None:
+    """Adapts the newest earlier official patch to `version`: (base version, id, regenerated patch or None).
+
+    The patch is reused as is when it applies; otherwise its changes are merged onto this version's
+    source, and the regenerated patch is returned. Patches whose changes conflict are skipped.
+    """
+    components = objects.get("src/captains")
+    prefix, suffix = "src/patches/", ".patch"
+    candidates = sorted(
+        (
+            path[len(prefix) : -len(suffix)]
+            for path in objects
+            if path.startswith(prefix) and path.endswith(suffix) and "/" not in path[len(prefix) :]
+        ),
+        key=version_key,
+        reverse=True,
+    )
+    candidates = [c for c in candidates if version_key(c) < version_key(version)][:3]
+    if components is None or not candidates:
+        return None
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        source = work / "source"
+        source.mkdir()
+        extract_t3code(version, work / "source.tar.gz", source)
+        for candidate in candidates:
+            patch = work / "candidate.patch"
+            download(f"https://raw.githubusercontent.com/SoulSniper-V2/captains/{revision}/{prefix}{candidate}{suffix}", patch)
+            patch_id = f"{components}:{objects[prefix + candidate + suffix]}:repatched"
+            if git_in(source, "apply", "--check", str(patch), check=False).returncode == 0:
+                return candidate, patch_id, None
+            rebased = rebase_patch(version, candidate, patch, work / f"rebase-{candidate}")
+            if rebased:
+                return candidate, patch_id, rebased
+    return None
+
+
 def prefetch_source(repo: str, rev: str) -> str:
     url = f"https://github.com/{repo}/archive/{rev}.tar.gz"
     with tempfile.TemporaryDirectory() as directory:
@@ -253,9 +340,20 @@ def update_captains(root: Path, dry_run: bool) -> bool:
     versions = [entry["version"] for entry in t3_versions.values()]
     revision, objects = captains_revision()
     ids = {v: captains_patch_id(v, objects) for v in dict.fromkeys(versions)}
+    repatches: dict[str, tuple[str, str, str | None]] = {}
     for version, patch_id in ids.items():
-        if patch_id is None:
+        if patch_id is not None:
+            continue
+        try:
+            found = find_repatch(version, revision, objects)
+        except (subprocess.CalledProcessError, OSError) as error:
+            print(f"t3code-captains: could not look for a repatch for {version}: {error}", file=sys.stderr)
+            found = None
+        if found is None:
             print(f"t3code-captains: no patch for {version}; keeping fallback")
+        else:
+            repatches[version] = found
+            ids[version] = found[1]
     pending = [v for v, patch_id in ids.items() if patch_id and pins.get(v, {}).get("captainsId") != patch_id]
     if not pending:
         print("t3code-captains: up to date")
@@ -267,8 +365,24 @@ def update_captains(root: Path, dry_run: bool) -> bool:
         if pin is None:
             source_hash = prefetch_source("pingdotgg/t3code", f"v{version}")
             pin = {"sourceHash": source_hash, "depsHash": prefetch_pnpm_deps(root, version, source_hash)}
+        pin = {k: v for k, v in pin.items() if k not in ("patchVersion", "localPatch")}
+        local = path.parent / "patches" / f"{version}.patch"
         pins[version] = {**pin, "captainsRev": revision, "captainsHash": captains_hash, "captainsId": ids[version]}
-        print(f"t3code-captains: {action} patch for {version} at {revision}")
+        if version in repatches:
+            base, _, regenerated = repatches[version]
+            if regenerated is None:
+                pins[version]["patchVersion"] = base
+                print(f"t3code-captains: {action} {version} reusing patch {base} as is")
+            else:
+                pins[version]["localPatch"] = True
+                print(f"t3code-captains: {action} {version} with patch {base} regenerated")
+                if not dry_run:
+                    local.parent.mkdir(exist_ok=True)
+                    local.write_text(regenerated)
+        else:
+            print(f"t3code-captains: {action} patch for {version} at {revision}")
+        if version not in repatches and not dry_run:
+            local.unlink(missing_ok=True)
     if not dry_run:
         path.write_text(json.dumps(pins, indent=2) + "\n")
     return True
