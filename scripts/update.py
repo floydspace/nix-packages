@@ -314,11 +314,9 @@ def prefetch_pnpm_deps(root: Path, version: str, source_hash: str) -> str:
         owner = "pingdotgg"; repo = "t3code";
         tag = {json.dumps("v" + version)}; hash = {json.dumps(source_hash)};
       }};
-    in pkgs.fetchPnpmDeps {{
-      pname = "t3code-captains"; version = {json.dumps(version)};
-      src = source; pnpmWorkspaces = [ "@t3tools/web..." ];
-      pnpm = pkgs.pnpm_12; fetcherVersion = 5; hash = pkgs.lib.fakeHash;
-    }}'''
+    in (pkgs.callPackage (flake + "/pkgs/t3code-captains/pnpm-deps.nix") {{ }} {{
+      version = {json.dumps(version)}; inherit source;
+    }}).pnpmDeps'''
     result = subprocess.run(
         ["nix", "build", "--no-link", "--impure", "--expr", expr],
         capture_output=True, text=True,

@@ -2,7 +2,7 @@
   lib,
   stdenvNoCC,
   fetchFromGitHub,
-  fetchPnpmDeps,
+  callPackage,
   git,
   nodejs_26,
   pnpm_12,
@@ -32,15 +32,15 @@ let
     tag = "v${version}";
     hash = pin.sourceHash;
   };
-  pnpmWorkspaces = [ "@t3tools/web..." ];
-  pnpmDeps = fetchPnpmDeps {
-    pname = "t3code-captains";
-    inherit version pnpmWorkspaces;
-    src = source;
-    pnpm = pnpm_12;
-    fetcherVersion = 5;
-    hash = pin.depsHash;
-  };
+  inherit
+    (callPackage ./pnpm-deps.nix { } {
+      inherit version source;
+      hash = pin.depsHash;
+    })
+    src
+    pnpmDeps
+    pnpmWorkspaces
+    ;
   patch =
     if pin.localPatch or false then
       ./patches/${version}.patch
@@ -53,7 +53,7 @@ lib.warnIf (version != desktopVersion)
     stdenvNoCC.mkDerivation {
       pname = "t3code-captains";
       inherit version;
-      src = source;
+      inherit src;
 
       nativeBuildInputs = [
         git
