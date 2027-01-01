@@ -7,10 +7,10 @@
     }
   },
   "nightly": {
-    "version": "0.1.19-nightly.20261231.7098",
+    "version": "0.1.19-nightly.20270101.7111",
     "hashes": {
-      "aarch64-darwin": "sha256-3/wnjUPMHCYcdhzG3ILfBiDlCY+zlJljkgmt41ghHcI=",
-      "x86_64-linux": "sha256-ilqHKBOIvjtFOGXWPedVdwtnnuxp1GOvwOgmZEksgZ4="
+      "aarch64-darwin": "sha256-GjIEfZLAaE2x4DH+RbPffg0MIVkjPVjq2DaMYvNF7HQ=",
+      "x86_64-linux": "sha256-Zp5YgLSFx+GpvZjCZzhrGhNurIgbgkSD2Oj7C2mHIrs="
     }
   }
 }
