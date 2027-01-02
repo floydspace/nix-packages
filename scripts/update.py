@@ -5,9 +5,11 @@ Usage: update.py [--dry-run] [package ...]
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -229,12 +231,22 @@ def extract_t3code(version: str, archive: Path, directory: Path) -> None:
     subprocess.run(["tar", "-xzf", str(archive), "--strip-components=1", "-C", str(directory)], check=True)
 
 
-def rebase_patch(version: str, base: str, patch: Path, work: Path) -> str | None:
+SIDEBAR = "apps/web/src/components/Sidebar.tsx"
+
+
+def add_sidebar_copy(directory: Path) -> None:
+    """Local patches edit a SidebarCaptains.tsx copy of T3 Code's sidebar, which the build makes first."""
+    shutil.copyfile(directory / SIDEBAR, directory / SIDEBAR.replace("Sidebar.tsx", "SidebarCaptains.tsx"))
+
+
+def rebase_patch(version: str, base: str, patch: Path, work: Path, local: bool = False) -> str | None:
     """Carries a patch written for T3 Code `base` over to `version` with a git merge; None on conflicts."""
     repo = work / "rebase"
     repo.mkdir(parents=True)
     git_in(repo, "init", "-q")
     extract_t3code(base, work / "base.tar.gz", repo)
+    if local:
+        add_sidebar_copy(repo)
     git_in(repo, "add", "-A")
     git_in(repo, "commit", "-qm", "base")
     if git_in(repo, "apply", str(patch), check=False).returncode != 0:
@@ -245,6 +257,8 @@ def rebase_patch(version: str, base: str, patch: Path, work: Path) -> str | None
     git_in(repo, "checkout", "-q", "-b", "target", "HEAD~1")
     git_in(repo, "rm", "-rq", "--", ".")
     extract_t3code(version, work / "target.tar.gz", repo)
+    if local:
+        add_sidebar_copy(repo)
     git_in(repo, "add", "-A")
     git_in(repo, "commit", "-qm", "target")
     target = git_in(repo, "rev-parse", "HEAD").stdout.strip()
@@ -253,23 +267,30 @@ def rebase_patch(version: str, base: str, patch: Path, work: Path) -> str | None
     return git_in(repo, "diff", target, "HEAD").stdout
 
 
-def find_repatch(version: str, revision: str, objects: dict[str, str]) -> tuple[str, str, str | None] | None:
-    """Adapts the newest earlier official patch to `version`: (base version, id, regenerated patch or None).
+def local_patches(directory: Path) -> dict[str, Path]:
+    """Patches kept in this repository, by the version they were made for."""
+    return {path.name.removesuffix(".patch"): path for path in directory.glob("*.patch")}
 
-    The patch is reused as is when it applies; otherwise its changes are merged onto this version's
-    source, and the regenerated patch is returned. Patches whose changes conflict are skipped.
+
+def find_repatch(
+    version: str, revision: str, objects: dict[str, str], local: dict[str, Path] | None = None
+) -> tuple[str, str, str | None] | None:
+    """Adapts the newest earlier patch to `version`: (base version, id, patch text or None).
+
+    Official Captains patches and local ones are both candidates. A patch is reused as is when it
+    applies; otherwise its changes are merged onto this version's source, and the regenerated patch is
+    returned. A local patch is always returned as text, since it is kept in this repository.
+    Patches whose changes conflict are skipped.
     """
     components = objects.get("src/captains")
+    local = local or {}
     prefix, suffix = "src/patches/", ".patch"
-    candidates = sorted(
-        (
-            path[len(prefix) : -len(suffix)]
-            for path in objects
-            if path.startswith(prefix) and path.endswith(suffix) and "/" not in path[len(prefix) :]
-        ),
-        key=version_key,
-        reverse=True,
-    )
+    official = [
+        path[len(prefix) : -len(suffix)]
+        for path in objects
+        if path.startswith(prefix) and path.endswith(suffix) and "/" not in path[len(prefix) :]
+    ]
+    candidates = sorted({*official, *local}, key=version_key, reverse=True)
     candidates = [c for c in candidates if version_key(c) < version_key(version)][:3]
     if components is None or not candidates:
         return None
@@ -280,11 +301,17 @@ def find_repatch(version: str, revision: str, objects: dict[str, str]) -> tuple[
         extract_t3code(version, work / "source.tar.gz", source)
         for candidate in candidates:
             patch = work / "candidate.patch"
-            download(f"https://raw.githubusercontent.com/SoulSniper-V2/captains/{revision}/{prefix}{candidate}{suffix}", patch)
-            patch_id = f"{components}:{objects[prefix + candidate + suffix]}:repatched"
+            is_local = candidate in local
+            if is_local:
+                shutil.copyfile(local[candidate], patch)
+                add_sidebar_copy(source)
+                patch_id = f"{components}:{hashlib.sha1(patch.read_bytes()).hexdigest()}:repatched"
+            else:
+                download(f"https://raw.githubusercontent.com/SoulSniper-V2/captains/{revision}/{prefix}{candidate}{suffix}", patch)
+                patch_id = f"{components}:{objects[prefix + candidate + suffix]}:repatched"
             if git_in(source, "apply", "--check", str(patch), check=False).returncode == 0:
-                return candidate, patch_id, None
-            rebased = rebase_patch(version, candidate, patch, work / f"rebase-{candidate}")
+                return candidate, patch_id, patch.read_text() if is_local else None
+            rebased = rebase_patch(version, candidate, patch, work / f"rebase-{candidate}", is_local)
             if rebased:
                 return candidate, patch_id, rebased
     return None
@@ -332,16 +359,13 @@ def prefetch_pnpm_deps(root: Path, version: str, source_hash: str) -> str:
 
 
 def stale_nightly_pins(pins: dict[str, dict]) -> list[str]:
-    """Repatched nightly pins older than the newest nightly pin that uses an official patch.
+    """Repatched nightly pins older than the newest nightly pin.
 
     Pins for official patches and stable pins stay as fallbacks.
     """
     nightlies = sorted((v for v in pins if "-" in v), key=version_key, reverse=True)
     repatched = {"patchVersion", "localPatch"}
-    official = next((v for v in nightlies if not repatched & pins[v].keys()), None)
-    if official is None:
-        return []
-    return [v for v in nightlies if version_key(v) < version_key(official) and repatched & pins[v].keys()]
+    return [v for v in nightlies[1:] if repatched & pins[v].keys()]
 
 
 def update_captains(root: Path, dry_run: bool) -> bool:
@@ -352,11 +376,14 @@ def update_captains(root: Path, dry_run: bool) -> bool:
     revision, objects = captains_revision()
     ids = {v: captains_patch_id(v, objects) for v in dict.fromkeys(versions)}
     repatches: dict[str, tuple[str, str, str | None]] = {}
+    local = local_patches(path.parent / "patches")
     for version, patch_id in ids.items():
         if patch_id is not None:
             continue
+        if version in local and pins.get(version, {}).get("localPatch"):
+            continue
         try:
-            found = find_repatch(version, revision, objects)
+            found = find_repatch(version, revision, objects, local)
         except (subprocess.CalledProcessError, OSError) as error:
             print(f"t3code-captains: could not look for a repatch for {version}: {error}", file=sys.stderr)
             found = None
