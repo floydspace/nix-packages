@@ -68,6 +68,10 @@ lib.warnIf (version != desktopVersion)
       postPatch = ''
         cp -R ${captains}/src/captains apps/web/src/components/
         chmod -R u+w apps/web/src/components/captains
+        ${lib.optionalString (pin.localPatch or false) ''
+          # The local patch edits this copy, so T3 Code's own sidebar stays for its native captains.
+          cp apps/web/src/components/Sidebar.tsx apps/web/src/components/SidebarCaptains.tsx
+        ''}
         git apply ${patch}
       '';
 
