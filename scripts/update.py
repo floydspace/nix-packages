@@ -232,7 +232,7 @@ def extract_t3code(version: str, archive: Path, directory: Path) -> None:
 def rebase_patch(version: str, base: str, patch: Path, work: Path) -> str | None:
     """Carries a patch written for T3 Code `base` over to `version` with a git merge; None on conflicts."""
     repo = work / "rebase"
-    repo.mkdir()
+    repo.mkdir(parents=True)
     git_in(repo, "init", "-q")
     extract_t3code(base, work / "base.tar.gz", repo)
     git_in(repo, "add", "-A")
